@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Set up Rustica</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/setup.css" />
+</head>
+<body class="setup-body">
+  <header class="setup-topbar">
+    <a class="brand" href="/" aria-label="Rustica home">
+      <span class="brand-mark" aria-hidden="true">R</span>
+      <span class="brand-name">Rustica</span>
+    </a>
+    <span class="setup-topnote">Guided setup · nothing is saved until you finish</span>
+  </header>
+
+  <main class="setup-shell">
+    <ol class="setup-progress" id="setup-progress" aria-label="Setup progress">
+      <li data-step="ai"><span>1</span><div><strong>AI brain</strong><small>Choose the model that writes answers</small></div></li>
+      <li data-step="search"><span>2</span><div><strong>Web search</strong><small>Connect SearXNG for fresh sources</small></div></li>
+      <li data-step="prefs"><span>3</span><div><strong>Preferences</strong><small>Pick your defaults</small></div></li>
+    </ol>
+
+    <section class="setup-card">
+      <div class="setup-banner is-error" id="setup-error" hidden></div>
+
+      <div class="setup-screen" data-screen="welcome">
+        <p class="eyebrow">First run</p>
+        <h1>Welcome to Rustica</h1>
+        <p class="setup-lede">Let's get your private answer engine ready. This takes about two minutes, and you can change everything later.</p>
+
+        <div class="setup-tiles">
+          <article class="setup-tile">
+            <span class="setup-tile-icon">AI</span>
+            <h2>An AI brain</h2>
+            <p>This is the model that reads sources and writes the answer. It can run on your computer, or you can connect a cloud service.</p>
+          </article>
+          <article class="setup-tile">
+            <span class="setup-tile-icon">SE</span>
+            <h2>A search service</h2>
+            <p>Rustica uses SearXNG, a free and private search program, to find current pages before answering.</p>
+          </article>
+          <article class="setup-tile">
+            <span class="setup-tile-icon">OK</span>
+            <h2>Your preferences</h2>
+            <p>Choose how deep answers go and which extras you want: images, videos, documents and small widgets.</p>
+          </article>
+        </div>
+
+        <div class="setup-note">
+          <strong>Good to know</strong>
+          <p>Your chats stay on this computer. Model requests only go to the AI server you choose. API keys are saved in a private local file.</p>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" class="primary-button setup-next" data-next="ai">Start setup</button>
+        </div>
+        <p class="setup-fineprint">Already configured? <a href="/">Open Rustica</a>.</p>
+      </div>
+
+      <div class="setup-screen" data-screen="ai" hidden>
+        <p class="eyebrow">Step 1 of 3</p>
+        <h1>Choose your AI brain</h1>
+        <p class="setup-lede">Rustica needs one AI model to write answers. Pick the option that sounds best; we will check it together.</p>
+
+        <div class="choice-grid choice-grid-2" id="method-choice">
+          <button type="button" class="choice-card" data-method="local">
+            <span class="choice-badge">Recommended</span>
+            <strong>On this computer</strong>
+            <span class="choice-sub">Private, free after installation, works offline</span>
+            <small>Best for most people. Needs a small model app such as Ollama, LM Studio or Lemonade.</small>
+          </button>
+          <button type="button" class="choice-card" data-method="cloud">
+            <span class="choice-badge is-muted">Cloud</span>
+            <strong>Use a cloud service</strong>
+            <span class="choice-sub">No large download, usually faster</span>
+            <small>You need an API key from OpenAI, Anthropic or Google. The provider may charge for usage.</small>
+          </button>
+        </div>
+
+        <div class="setup-panel" id="local-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Find a model app running on this computer</h2>
+              <p>Rustica can look for the usual local addresses. Nothing leaves your computer.</p>
+            </div>
+            <button type="button" class="secondary-button" id="scan-local">Scan again</button>
+          </div>
+          <div class="detect-status" id="detect-status">Looking for Ollama, LM Studio and Lemonade…</div>
+          <div class="detected-list" id="detected-list"></div>
+
+          <details class="setup-details">
+            <summary>I already know the server address</summary>
+            <div class="setup-form-grid">
+              <label class="field">
+                <span>Model app</span>
+                <select id="local-type">
+                  <option value="ollama">Ollama</option>
+                  <option value="lmstudio">LM Studio</option>
+                  <option value="lemonade">Lemonade</option>
+                  <option value="custom">Other OpenAI-compatible server</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Server address</span>
+                <input type="url" id="local-base-url" placeholder="http://127.0.0.1:11434/v1" />
+              </label>
+            </div>
+          </details>
+
+          <div class="model-connect-row">
+            <button type="button" class="secondary-button" id="local-connect">Find models</button>
+            <span class="setup-hint" id="local-connect-status">This asks the model app for its model list.</span>
+          </div>
+
+          <details class="setup-details" id="local-help">
+            <summary>I don't have a model app yet</summary>
+            <div class="help-steps">
+              <p>Ollama is the simplest option. Install it once, then download a small model:</p>
+              <ol>
+                <li>Download Ollama from <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a> and open it.</li>
+                <li>Open a terminal and run <code>ollama pull llama3.2</code>. This downloads about 2 GB.</li>
+                <li>Come back here and press <strong>Scan again</strong>.</li>
+              </ol>
+              <p class="setup-hint">A smaller model like <code>qwen2.5:1.5b</code> uses less memory. A larger model gives better answers.</p>
+            </div>
+          </details>
+        </div>
+
+        <div class="setup-panel" id="cloud-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Connect a cloud model</h2>
+              <p>Create an API key in your provider's dashboard, then paste it here. The key stays on this computer.</p>
+            </div>
+          </div>
+          <div class="setup-form-grid">
+            <label class="field">
+              <span>Service</span>
+              <select id="cloud-type">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic (Claude)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="custom">Other OpenAI-compatible service</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>API key</span>
+              <div class="secret-input">
+                <input type="password" id="cloud-key" placeholder="Paste your key" autocomplete="off" />
+                <button type="button" class="text-button" id="toggle-key">Show</button>
+              </div>
+            </label>
+          </div>
+          <details class="setup-details">
+            <summary>Advanced server address</summary>
+            <label class="field">
+              <span>Base URL</span>
+              <input type="url" id="cloud-base-url" />
+            </label>
+          </details>
+          <div class="model-connect-row">
+            <button type="button" class="secondary-button" id="cloud-connect">Check connection and find models</button>
+            <span class="setup-hint" id="cloud-connect-status">Rustica will ask the service which models your key can use.</span>
+          </div>
+        </div>
+
+        <div class="setup-panel" id="model-panel" hidden>
+          <h2>Pick the model</h2>
+          <div class="setup-form-grid">
+            <label class="field">
+              <span>Chat model <em>writes the answer</em></span>
+              <select id="model-select"><option value="">Connect a server to see models</option></select>
+            </label>
+            <label class="field">
+              <span>Embedding model <em>optional, improves ranking</em></span>
+              <select id="embedding-select"><option value="">Simple ranking (works everywhere)</option></select>
+            </label>
+          </div>
+          <p class="setup-hint">If you are unsure, leave the embedding model as “Simple ranking”. You can change it later in Settings.</p>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" class="secondary-button" data-back="welcome">Back</button>
+          <button type="button" class="primary-button" id="ai-next">Continue to search</button>
+        </div>
+      </div>
+
+      <div class="setup-screen" data-screen="search" hidden>
+        <p class="eyebrow">Step 2 of 3</p>
+        <h1>Connect your search</h1>
+        <p class="setup-lede">SearXNG is a free search program that runs separately from Rustica. It lets Rustica find fresh pages without sending your questions to an advertising company.</p>
+
+        <div class="setup-callout">
+          <strong>Why is this separate?</strong>
+          <p>SearXNG does the web searching. Keeping it separate means Rustica stays small, and you can update either one on its own.</p>
+        </div>
+
+        <label class="field setup-wide-field">
+          <span>SearXNG address</span>
+          <input type="url" id="searxng-url" placeholder="http://127.0.0.1:8080" />
+        </label>
+        <div class="model-connect-row">
+          <button type="button" class="secondary-button" id="test-search">Test search</button>
+          <span class="setup-hint" id="search-status">Press Test search to check the connection.</span>
+        </div>
+
+        <details class="setup-details">
+          <summary>SearXNG isn't installed yet</summary>
+          <div class="help-steps">
+            <p>SearXNG is a free, open-source program. You only install it once.</p>
+            <ol>
+              <li>Follow the official installation guide: <a href="https://docs.searxng.org/admin/installation.html" target="_blank" rel="noopener noreferrer">docs.searxng.org/admin/installation.html</a>.</li>
+              <li>In SearXNG's <code>settings.yml</code>, make sure JSON output is enabled: <code>search.formats: [html, json]</code>.</li>
+              <li>Start SearXNG, then put its address above (usually <code>http://127.0.0.1:8080</code>) and press <strong>Test search</strong>.</li>
+            </ol>
+            <p class="setup-hint">If a technical friend sets this up for you, ask them for the SearXNG address. Rustica does not need Docker.</p>
+          </div>
+        </details>
+
+        <label class="setup-check">
+          <input type="checkbox" id="search-later" />
+          <span>I understand I can finish this later. Answers will use the model's own knowledge until search is connected.</span>
+        </label>
+
+        <div class="setup-actions">
+          <button type="button" class="secondary-button" data-back="ai">Back</button>
+          <button type="button" class="primary-button" id="search-next">Continue to preferences</button>
+        </div>
+      </div>
+
+      <div class="setup-screen" data-screen="prefs" hidden>
+        <p class="eyebrow">Step 3 of 3</p>
+        <h1>Make it yours</h1>
+        <p class="setup-lede">These are the starting defaults. You can change every one of them later in Settings.</p>
+
+        <fieldset class="setup-fieldset">
+          <legend>Answer depth</legend>
+          <div class="choice-grid choice-grid-3" id="mode-choice">
+            <button type="button" class="choice-card" data-mode="speed">
+              <strong>Speed</strong>
+              <span class="choice-sub">Quickest, fewest sources</span>
+              <small>Great for short facts and low-power computers.</small>
+            </button>
+            <button type="button" class="choice-card" data-mode="balanced">
+              <strong>Balanced</strong>
+              <span class="choice-sub">Recommended</span>
+              <small>A good mix of speed, detail and memory use.</small>
+            </button>
+            <button type="button" class="choice-card" data-mode="quality">
+              <strong>Quality</strong>
+              <span class="choice-sub">Most thorough</span>
+              <small>Reads more pages and takes longer.</small>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="setup-fieldset">
+          <legend>What would you like to use?</legend>
+          <label class="setup-switch">
+            <input type="checkbox" id="pref-media" checked />
+            <span><strong>Images and videos</strong><small>Show visual results above answers when relevant.</small></span>
+          </label>
+          <label class="setup-switch">
+            <input type="checkbox" id="pref-uploads" checked />
+            <span><strong>Document uploads</strong><small>Attach PDFs, Word files, text files and images to a question.</small></span>
+          </label>
+          <label class="setup-switch">
+            <input type="checkbox" id="pref-widgets" checked />
+            <span><strong>Small widgets</strong><small>Weather, stock quotes and a calculator above answers.</small></span>
+          </label>
+        </fieldset>
+
+        <label class="field setup-wide-field">
+          <span>Custom instructions <em>optional</em></span>
+          <textarea id="pref-instructions" rows="3" maxlength="6000" placeholder="For example: answer in Spanish, or keep answers short."></textarea>
+        </label>
+
+        <div class="setup-review" id="setup-review"></div>
+
+        <div class="setup-actions">
+          <button type="button" class="secondary-button" data-back="search">Back</button>
+          <button type="button" class="primary-button" id="finish-setup">Finish setup</button>
+        </div>
+        <p class="setup-fineprint">Your settings will be saved to a private file on this computer.</p>
+      </div>
+
+      <div class="setup-screen setup-done" data-screen="done" hidden>
+        <div class="done-mark" aria-hidden="true">✓</div>
+        <h1>You're all set</h1>
+        <p class="setup-lede">Rustica is ready. Ask a question, and it will search, read and answer with citations.</p>
+        <p class="setup-saved" id="saved-path"></p>
+        <div class="setup-actions setup-actions-center">
+          <a class="primary-button" href="/">Open Rustica</a>
+        </div>
+        <p class="setup-fineprint">You can change providers, search or preferences anytime from the Settings button.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="setup-footer">
+    <span>Rustica runs locally on your computer.</span>
+    <span>No account needed. No tracking.</span>
+  </footer>
+
+  <script src="/setup.js"></script>
+</body>
+</html>

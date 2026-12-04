@@ -1,0 +1,116 @@
+# Rustica configuration. Everything here is optional; defaults are shown.
+# Most people should run `rustica` once and use the guided browser setup
+# instead of editing this file. Secrets can be literal, "env:VAR_NAME" or
+# "${VAR_NAME}".
+
+[server]
+# Keep the UI on localhost unless you put an authenticating proxy in front.
+host = "127.0.0.1"
+port = 3000
+# Tokio worker threads. 2 keeps idle CPU and RSS low; raise for heavy use.
+workers = 2
+# Answers computed at once; extra requests get HTTP 429 instead of piling up RAM.
+max_concurrent = 4
+
+[search]
+# SearXNG must have "json" enabled in settings.yml (search.formats).
+searxng_url = "http://127.0.0.1:8080"
+categories = ["general"]
+language = "en"
+max_results = 8
+timeout_secs = 10
+# Parallel page downloads.
+concurrency = 4
+# Hard caps that keep a hostile page from blowing up memory.
+max_page_bytes = 1500000
+max_page_chars = 12000
+chunks_per_page = 3
+# Engine override used for Discover and news queries.
+news_engines = ["bing news"]
+
+[llm]
+# Any OpenAI-compatible endpoint. Examples:
+#   OpenAI      https://api.openai.com/v1            model = "gpt-4o-mini"
+#   Groq        https://api.groq.com/openai/v1       model = "llama-3.3-70b-versatile"
+#   Ollama      http://localhost:11434/v1            model = "llama3.2"
+#   LM Studio   http://localhost:1234/v1             model = "local-model"
+#   Lemonade    http://localhost:13305/api/v1        model = "local-model"
+base_url = "https://api.openai.com/v1"
+api_key = "env:OPENAI_API_KEY"
+model = "gpt-4o-mini"
+temperature = 0.2
+max_tokens = 2048
+timeout_secs = 120
+# Enable only if your provider supports response_format: json_object.
+json_mode = false
+
+[embedding]
+# Semantic ranking of page chunks. Disable to save calls and use keyword ranking.
+enabled = true
+base_url = "https://api.openai.com/v1"
+api_key = "env:OPENAI_API_KEY"
+model = "text-embedding-3-small"
+batch_size = 32
+timeout_secs = 60
+
+[agent]
+# speed | balanced | quality
+mode = "balanced"
+# Chat turns kept in the prompt.
+max_history = 8
+# Source chunks handed to the writer.
+context_chunks = 10
+# Hard cap on research context characters.
+max_context_chars = 24000
+
+[storage]
+# SQLite database, uploaded-file copies and the uploads index live here.
+data_dir = "./data"
+
+[uploads]
+# Attach PDF, DOCX, TXT, Markdown, CSV, JSON and images to a question.
+enabled = true
+max_files = 4
+max_bytes = 10485760
+max_chars = 200000
+chunks_per_file = 60
+chunk_chars = 2400
+chunk_overlap = 240
+
+[widgets]
+# Weather, stock quotes and calculator cards shown above answers.
+enabled = true
+weather = true
+stocks = true
+calculations = true
+timeout_secs = 8
+
+[media]
+# Image and video search through SearXNG media engines.
+enabled = true
+max_results = 10
+timeout_secs = 15
+
+[defaults]
+# Selected from the Settings dialog; empty means "choose automatically".
+chat_provider = ""
+chat_model = ""
+embedding_provider = ""
+embedding_model = ""
+# Extra instructions appended to the writer prompt.
+system_instructions = ""
+
+# Explicit providers override the legacy [llm]/[embedding] sections above.
+# Remove the leading "# " to enable an entry. API keys may be empty for local
+# servers; a blank key in the Settings dialog keeps the saved key.
+#
+# [[providers]]
+# id = "ollama"
+# name = "Ollama (local)"
+# type = "ollama"
+# base_url = "http://127.0.0.1:11434/v1"
+# api_key = ""
+# chat_models = ["llama3.2", "qwen2.5:3b"]
+# embedding_models = ["nomic-embed-text"]
+# default_chat_model = "llama3.2"
+# default_embedding_model = "nomic-embed-text"
