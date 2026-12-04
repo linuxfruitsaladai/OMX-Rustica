@@ -324,4 +324,8 @@ editing HTML, CSS or JavaScript. The database lives in `storage.data_dir`
 
 ## License
 
-MIT, matching the upstream project.
+MIT, matching the upstream project. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<p align="center">
+  <sub>Freshly tossed by <strong>LinuxFruitSalad-HAZK</strong> · Built on Omarchy 🐧🥗</sub>
+</p>
