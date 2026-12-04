@@ -86,86 +86,421 @@ model response. Measure on your machine with:
 /usr/bin/time -v ./target/release/rustica serve
 ```
 
-## Requirements
+## Install
 
-- Rust 1.84 or newer (stable).
-- A SearXNG instance with the JSON API enabled. SearXNG is the only external
-  service Rustica needs besides the model server.
-- An OpenAI-compatible chat endpoint. For a fully local setup use Ollama,
-  LM Studio or Lemonade.
+Rustica is one native binary with an embedded UI. It is not a container, a
+Node project, or a browser wrapped in a trench coat. But it does have two
+appetites: **a SearXNG search engine** for finding pages, and **an
+OpenAI-compatible model server** for turning those pages into a cited answer.
 
-## Quick start
+| Piece | What it does | Required? |
+| --- | --- | --- |
+| **Rustica** | The binary, API, UI and your local chat database | Yes |
+| **SearXNG** | Searches the web without an ad-tech middleman | Yes, with JSON enabled |
+| **Model server** | Ollama, LM Studio, Lemonade, or a cloud API | Yes, unless you like answers made of vibes |
+| Docker | Not invited to this cookout | No |
+| Node, Chromium, Python | Not needed by Rustica itself | No |
+| Vector database | Ranking happens in memory, per request | No |
 
-### 1. Build
+Rustica keeps its footprint small deliberately: two Tokio workers by default,
+capped page downloads, lexical fallback when embeddings are off, and an
+embedded UI. The price of admission is a Rust toolchain and two sensible
+neighbours on localhost.
+
+### The 30-second version
+
+If SearXNG is already running with JSON enabled and a model server is already
+listening, this is the whole ceremony:
 
 ```bash
+git clone https://github.com/linuxfruitsaladai/OMX-Rustica.git
+cd OMX-Rustica
+cargo build --release
+./target/release/rustica
+```
+
+Your browser should open at <http://127.0.0.1:3000/setup>. The three-step
+wizard does the rest. If you are starting from zero, keep reading; the next
+sections explain the two services Rustica is about to interrogate.
+
+### 1. Install the Rust toolbox
+
+Rustica needs **Rust 1.84 or newer**. The repository pins the stable toolchain
+in [`rust-toolchain.toml`](rust-toolchain.toml), so `rustup` users get the right
+one automatically. You also need a C compiler and linker because the bundled
+SQLite is compiled from source. No separate SQLite development package is
+needed.
+
+#### Omarchy / Arch Linux
+
+```bash
+sudo pacman -S --needed base-devel rustup git
+rustup default stable
+cargo --version
+```
+
+`base-devel` supplies `cc`, `make` and friends. If `rustup` is already managed
+by `mise` or another tool, just verify that `cargo --version` prints 1.84 or
+newer and skip the second line.
+
+#### Debian / Ubuntu
+
+```bash
+sudo apt update
+sudo apt install -y build-essential curl git
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
+
+#### Fedora
+
+```bash
+sudo dnf group install -y "Development Tools"
+sudo dnf install -y curl git
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
+
+#### macOS
+
+```bash
+xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
+
+#### Windows
+
+Install Rust with [rustup](https://rustup.rs/) and the **Desktop development
+with C++** workload from Visual Studio Build Tools, then use PowerShell:
+
+```powershell
+winget install Rustlang.Rustup
+rustc --version
+```
+
+If `cargo` argues about an old compiler, `rustup update stable` usually ends
+the argument.
+
+### 2. Build Rustica
+
+```bash
+git clone https://github.com/linuxfruitsaladai/OMX-Rustica.git
+cd OMX-Rustica
 cargo build --release
 ```
 
-The binary is `target/release/rustica`.
+The first build downloads a small quarry of crates and compiles SQLite, so it
+takes a few minutes. Later builds are quick. The result is a roughly 11 MB
+binary at `target/release/rustica` with the HTML, CSS and JavaScript already
+baked in.
 
-### 2. Start Rustica
+Run it straight from the checkout:
 
 ```bash
 ./target/release/rustica
 ```
 
-That is the whole first run. On a fresh install Rustica opens a guided setup
-page in your browser at <http://127.0.0.1:3000/setup>. You do not need to edit
-a config file.
-
-The wizard walks through three plain-language steps:
-
-1. **Choose your AI brain.** It scans for Ollama, LM Studio and Lemonade, or
-   you can paste the address of another OpenAI-compatible server. Cloud users
-   can paste an OpenAI, Anthropic or Gemini key instead. The wizard discovers
-   the available models and lets you pick one.
-2. **Connect search.** SearXNG is a small, free search program that runs next to
-   Rustica. Enter its address and press **Test search**. If it is not installed
-   yet, the page links to the official guide; you can continue and add it later.
-3. **Pick preferences.** Choose answer depth and turn widgets, media or document
-   uploads on or off. Review the summary and press **Finish setup**.
-
-Settings are saved to `./config.toml` with owner-only permissions. Rustica then
-opens the chat. To run the wizard again at any time:
+Or put it on your `PATH` with Cargo:
 
 ```bash
-./target/release/rustica setup
+cargo install --path crates/rustica --locked
+rustica --version
 ```
 
-Use `rustica serve --no-open` or `rustica setup --no-open` if you do not want
-Rustica to launch a browser. The setup URL is printed when the server starts.
+The Cargo route installs to `~/.cargo/bin` (usually already on `PATH` for
+rustup users). If you prefer a more traditional address:
 
-### 3. SearXNG must allow JSON
+```bash
+install -Dm755 target/release/rustica "$HOME/.local/bin/rustica"
+```
 
-The wizard tests the connection, but SearXNG still needs JSON output enabled. In
-its `settings.yml`:
+Make sure `~/.local/bin` is on your `PATH`, then open a new terminal and run
+`rustica --version`.
+
+### 3. Give it a search engine: SearXNG
+
+SearXNG is a self-hosted metasearch engine. Rustica asks it for results, then
+fetches and reads the pages itself. There is no built-in web search and no
+Google API key hiding in a drawer. **SearXNG is mandatory**, and its JSON API
+must be switched on.
+
+On Omarchy or Arch, the shortest native route is the AUR package:
+
+```bash
+yay -S searxng-git
+sudo systemctl enable --now searxng
+```
+
+Use another AUR helper if that is your thing. On other distributions, use the
+official [native installation guide](https://docs.searxng.org/admin/installation.html);
+you do not need Docker, and Rustica never talks to Docker.
+
+First, confirm SearXNG is awake:
+
+```bash
+curl -fsS 'http://127.0.0.1:8080/' | head -n 3
+```
+
+Next, enable JSON output. Most packages put the config at
+`/etc/searxng/settings.yml` (if yours lives elsewhere, edit that instead):
+
+```bash
+sudo cp /etc/searxng/settings.yml /etc/searxng/settings.yml.bak
+sudoedit /etc/searxng/settings.yml
+```
+
+Merge these keys into the existing `server:` and `search:` sections. Do not
+create duplicate sections if they are already there.
 
 ```yaml
+server:
+  # Keep this true on a public instance. Set false only for localhost/trusted LAN.
+  limiter: false
+
 search:
   formats:
     - html
     - json
 ```
 
-Restart SearXNG and verify:
+Restart it and ask for JSON:
 
 ```bash
-curl 'http://127.0.0.1:8080/search?q=rust&format=json'
+sudo systemctl restart searxng
+curl -fsS 'http://127.0.0.1:8080/search?q=rust&format=json' | head -c 200
+```
+
+You want a blob of JSON beginning with `{"query":...}`. If you get HTML, a
+403, or a polite refusal, JSON is not enabled or the limiter is still blocking
+API requests. Fix that before blaming Rustica.
+
+Rustica expects the base address, not the `/search` endpoint:
+
+```text
+http://127.0.0.1:8080
+```
+
+> **Security note:** a limiter-free SearXNG on the open internet is a free
+> proxy for bots. Only disable the limiter on a local or trusted instance, or
+> keep the limiter on and place SearXNG behind a reverse proxy that allows
+> Rustica's API requests.
+
+### 4. Hatch an AI brain
+
+Any OpenAI-compatible chat endpoint will do. Rustica can also speak native
+Anthropic and Gemini APIs. For the low-RAM lifestyle, start local.
+
+#### Ollama (recommended for a local first run)
+
+```bash
+sudo pacman -S --needed ollama
+sudo systemctl enable --now ollama
+ollama pull llama3.2:1b
+curl -fsS http://127.0.0.1:11434/v1/models | head -c 200
+```
+
+The `1b` model is the house salad: about 1.3 GB, friendly to 8 GB machines,
+and quick enough to feel alive. A 3B model is a better sandwich if you have
+8 GB of RAM to spare; a 7B model is the cheeseburger and wants 16 GB or more.
+The wizard lists whatever you have pulled and lets you pick.
+
+Ollama's OpenAI-compatible base URL is:
+
+```text
+http://127.0.0.1:11434/v1
+```
+
+No API key is required for a local Ollama, LM Studio, or Lemonade server.
+
+#### LM Studio
+
+```bash
+sudo pacman -S --needed lmstudio   # Omarchy repo; on plain Arch use AUR or LM Studio's AppImage
+```
+
+Open LM Studio, download a model, load it, then start the local server from
+the **Developer** tab. The default base URL is:
+
+```text
+http://127.0.0.1:1234/v1
+```
+
+#### Lemonade
+
+```bash
+sudo pacman -S --needed lemonade-server
+```
+
+Start Lemonade, load a model, and leave its server running. Its
+OpenAI-compatible base URL is:
+
+```text
+http://127.0.0.1:13305/api/v1
+```
+
+#### Cloud providers
+
+Paste an OpenAI, Anthropic, Gemini, Groq, OpenRouter, or other compatible
+endpoint and key into the wizard. Rustica stores the key in `config.toml` with
+owner-only permissions and never returns it from the config or provider APIs.
+
+| Provider | Example base URL |
+| --- | --- |
+| OpenAI | `https://api.openai.com/v1` |
+| Anthropic | use the Anthropic provider type in the wizard |
+| Gemini | use the Gemini provider type in the wizard |
+| Groq | `https://api.groq.com/openai/v1` |
+| OpenRouter | `https://openrouter.ai/api/v1` |
+
+For keyless-in-the-file setups, a key may be written as `env:OPENAI_API_KEY`
+or `${OPENAI_API_KEY}` in `config.toml`. The wizard will not create env
+references for you; it writes the literal key you paste into that owner-only
+file.
+
+### 5. First flight
+
+```bash
+rustica
+```
+
+On a fresh install Rustica starts the server at
+<http://127.0.0.1:3000>, opens your browser, and redirects to
+<http://127.0.0.1:3000/setup>. The wizard walks through:
+
+1. **AI brain** — detects Ollama, LM Studio and Lemonade, or accepts any
+   OpenAI-compatible endpoint and discovers its models.
+2. **Search** — accepts your SearXNG URL and runs a real test search.
+3. **Preferences** — answer depth, widgets, media, uploads, and optional
+   embeddings. Embeddings improve ranking but cost a second model and more RAM.
+
+Press **Finish setup**. Rustica writes `./config.toml` next to the directory
+you launched it from, creates `./data/` for SQLite and attachments, and drops
+you into the chat.
+
+If the browser does not open, copy the URL printed in the terminal. To stop
+Rustica from trying, run:
+
+```bash
+rustica serve --no-open
+# or, exactly equivalent for one launch:
+RUSTICA_NO_BROWSER=1 rustica serve
+```
+
+To revisit the wizard later:
+
+```bash
+rustica setup
+```
+
+### Headless and remote machines
+
+Rustica has no login screen and is meant to stay on localhost. On a remote
+box, bind it to loopback and forward the port over SSH:
+
+```bash
+# on the server
+rustica serve --no-open
+
+# on your laptop
+ssh -N -L 3000:127.0.0.1:3000 you@server
+```
+
+Then open <http://127.0.0.1:3000/setup> on your laptop. Do not bind Rustica to
+`0.0.0.0` on a public interface unless an authenticating reverse proxy is
+standing in front. It is a personal answer engine, not a public search bunker.
+
+### Run it as a user service
+
+If you want Rustica waiting quietly after login, create a systemd user unit.
+Adjust `WorkingDirectory` if your checkout lives somewhere else:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/rustica.service <<'EOF'
+[Unit]
+Description=Rustica answer engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/OMX-Rustica
+ExecStart=%h/.cargo/bin/rustica serve --no-open
+Restart=on-failure
+RestartSec=2
+Environment=RUSTICA_NO_BROWSER=1
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now rustica
+systemctl --user status rustica
+```
+
+Logs are on tap with:
+
+```bash
+journalctl --user -u rustica -f
+```
+
+If `ExecStart` points at `~/.local/bin/rustica` instead, change that one line.
+Keep `WorkingDirectory` pointed at the folder containing your `config.toml` and
+`data/`, or Rustica will cheerfully create a new pair somewhere else.
+
+### Updating
+
+```bash
+cd OMX-Rustica
+git pull --ff-only
+cargo build --release
+cargo install --path crates/rustica --locked --force
+systemctl --user restart rustica   # only if you installed the unit
+```
+
+The UI assets are compiled into the binary, so yes, you really do need to
+rebuild after pulling. `config.toml` and `data/` are left alone.
+
+### Troubleshooting
+
+| Symptom | Likely gremlin | Fix |
+| --- | --- | --- |
+| `rustica: command not found` | `~/.cargo/bin` or `~/.local/bin` is not on `PATH` | Reopen the shell, or export the directory containing the binary |
+| Build fails looking for `cc` or `linker` | No C toolchain | Install `base-devel` / `build-essential` / Visual Studio Build Tools |
+| `rustup` picks an old compiler | Default toolchain is stale | `rustup default stable`, then `rustup update stable` |
+| Browser does not open | Headless session, no `xdg-open`, or browser blocked | Open the printed URL manually; use `--no-open` if needed |
+| Provider test fails | Server asleep, wrong base URL, or missing key | Check `curl http://YOUR_HOST/v1/models`; local URLs usually end in `/v1` |
+| SearXNG test returns 403 or HTML | JSON disabled or limiter blocking | Add `json` to `search.formats`, set `server.limiter: false` locally, restart |
+| `/` keeps redirecting to `/setup` | Config is missing or incomplete | Run `rustica doctor`, then `rustica setup` |
+| A chat starts then dies with a provider error | Model crashed, bad key, or the endpoint is not OpenAI-compatible | Check the terminal and the provider's own logs |
+| `Address already in use` | Something else is wearing port 3000 | `ss -ltnp 'sport = :3000'`, then use `--port 3100` |
+| Settings vanished | Rustica was launched from a different directory | Run `pwd; ls -l config.toml`, or pass `--config /absolute/path/config.toml` |
+| Fans sound like a tiny airport | Big model, quality mode, embeddings on | Use `speed`, disable embeddings, pick a smaller model |
+
+Useful diagnostics:
+
+```bash
+rustica doctor
+rustica --version
+curl -fsS 'http://127.0.0.1:8080/search?q=test&format=json' | head -c 120
+curl -fsS http://127.0.0.1:11434/v1/models | head -c 120
+ss -ltnp | grep -E ':(3000|8080|11434|1234|13305)'
 ```
 
 ### Command-line setup (optional)
 
-If you prefer a configuration file:
+The browser wizard is the intended path. If you prefer a file and a text
+editor:
 
 ```bash
-./target/release/rustica init          # writes config.toml
-$EDITOR config.toml                    # set model + API key
-./target/release/rustica doctor        # checks SearXNG and the LLM
-./target/release/rustica serve
+rustica init          # writes a fully commented config.toml
+$EDITOR config.toml
+rustica doctor        # checks SearXNG and the model endpoint
+rustica serve
 ```
 
-A minimal local configuration:
+A minimal local configuration for Ollama:
 
 ```toml
 [search]
@@ -174,7 +509,7 @@ searxng_url = "http://127.0.0.1:8080"
 [llm]
 base_url = "http://127.0.0.1:11434/v1"
 api_key = ""
-model = "llama3.2"
+model = "llama3.2:1b"
 
 [embedding]
 enabled = false
@@ -184,7 +519,7 @@ With embeddings disabled Rustica ranks chunks lexically, which avoids a second
 model and keeps CPU and memory lower. Enable an embedding endpoint for better
 semantic ranking.
 
-### 4. CLI
+### Terminal side door
 
 ```bash
 rustica ask "What changed in Rust 1.90?" --mode speed
@@ -192,6 +527,7 @@ rustica ask "Summarise this week in embedded Rust" --source academic --json
 rustica ask "What is Rust?" --no-search
 rustica doctor
 ```
+
 
 ## Configuration
 
